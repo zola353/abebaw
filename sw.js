@@ -1,6 +1,6 @@
 /* ፍሬ የዱቄት ፋብሪካ — Service Worker (ያለ ኢንተርኔት እንዲከፈት እና Install እንዲሆን)
    ይህን ፋይል ከ index.html ጋር በአንድ ፎልደር ውስጥ ያስቀምጡ። */
-const CACHE = 'fre-flour-v7';
+const CACHE = 'fre-flour-v9';
 const CORE = ['./', './index.html'];
 
 self.addEventListener('install', e => {
@@ -23,11 +23,16 @@ self.addEventListener('fetch', e => {
   // ገጹ ራሱ: መጀመሪያ ከኢንተርኔት (አዲሱን ስሪት ለማግኘት)፣ ከሌለ ከተቀመጠው
   if (req.mode === 'navigate') {
     e.respondWith(
-      fetch(req).then(res => {
-        const copy = res.clone();
-        caches.open(CACHE).then(c => c.put('./index.html', copy));
-        return res;
-      }).catch(() => caches.match('./index.html').then(r => r || caches.match('./')))
+      (() => {
+        const net = fetch(req).then(res => {
+          if (res && res.ok) { const copy = res.clone(); caches.open(CACHE).then(c => c.put('./index.html', copy)); }
+          return res;
+        });
+        const cached = () => caches.match('./index.html').then(r => r || caches.match('./'));
+        // ኢንተርኔቱ ከ2.5 ሰከንድ በላይ ከዘገየ ከካች ይከፈታል
+        const slow = new Promise(ok => setTimeout(ok, 2500)).then(cached).then(r => r || net);
+        return Promise.race([net.catch(() => cached().then(r => r || net)), slow]);
+      })()
     );
     return;
   }
